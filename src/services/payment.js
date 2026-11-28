@@ -10,10 +10,23 @@ function razorpayClient() {
     key_secret: process.env.RAZORPAY_KEY_SECRET
   });
 }
-async function createOrder(amount, receipt) {
+
+async function createOrder(amountPaise, receipt) {
+  const amount = Math.round(Number(amountPaise));
+
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    throw new Error(`Invalid Razorpay amount: ${amountPaise}`);
+  }
+
+  console.log("Creating Razorpay order:", {
+    amountPaise: amount,
+    amountRupees: amount / 100
+  });
+
   return razorpayClient().orders.create({
-    amount, currency: process.env.PAYMENT_CURRENCY || "INR",
-    receipt: String(receipt).slice(0, 40), payment_capture: 1
+    amount,
+    currency: process.env.PAYMENT_CURRENCY || "INR",
+    receipt: String(receipt).slice(0, 40)
   });
 }
 function verifySignature(orderId, paymentId, signature) {
