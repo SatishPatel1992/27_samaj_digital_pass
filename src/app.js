@@ -6,6 +6,8 @@ const rateLimit=require("express-rate-limit");
 const pass=require("./controllers/passport");
 const app=express();
 
+app.set('trust proxy', 1);
+
 app.use(helmet({contentSecurityPolicy:{directives:{
   defaultSrc:["'self'"],
   scriptSrc:["'self'","https://checkout.razorpay.com"],
