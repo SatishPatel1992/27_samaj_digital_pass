@@ -4,7 +4,9 @@ const helmet = require("helmet");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 const routes = require("./routes");
+const path = require("path");
 
+app.use(express.static(path.join(__dirname, "../public")));
 const app = express();
 
 app.use(helmet());
@@ -19,10 +21,9 @@ app.use(express.json({ limit: "1mb" }));
 
 // Root endpoint - GoDaddy health check
 app.get("/", (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: "27 Samaj Digital Pass API is running"
-    });
+    res.sendFile(
+        path.join(__dirname, "../public/index.html")
+    );
 });
 
 // Health endpoint
