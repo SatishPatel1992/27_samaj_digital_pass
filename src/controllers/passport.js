@@ -47,23 +47,227 @@ exports.createOrder = asyncRoute(async (req,res) => {
   res.json({success:true,keyId:process.env.RAZORPAY_KEY_ID,orderId:order.id,amount:order.amount,currency:order.currency,familyId});
 });
 
-async function makePdf(family,id,lunchToken,dinnerToken) {
-  const dir=path.join(process.cwd(),"storage","passes");
-  fs.mkdirSync(dir,{recursive:true});
-  const file=path.join(dir,`family-${id}.pdf`);
-  const doc=new PDFDocument({size:"A5",margin:34});
-  const stream=fs.createWriteStream(file); doc.pipe(stream);
-  doc.fontSize(18).fillColor("#174b38").text(process.env.EVENT_NAME || "વડીલ વંદના",{align:"center"});
-  doc.moveDown(.4).fillColor("#222").fontSize(11).text("27 Samaj Ahmedabad · Digital Pass",{align:"center"});
-  doc.moveDown().fontSize(12).text(`Pass: 27S-${String(id).padStart(6,"0")}`);
-  doc.text(`Family: ${family.family_name}`);
-  doc.text(`Village: ${family.village || "-"}`);
-  doc.text(`Lunch quantity: ${family.lunch_qty}`);
-  doc.text(`Dinner quantity: ${family.dinner_qty}`);
-  if(lunchToken){doc.moveDown().fontSize(12).text("LUNCH QR",{align:"center"});doc.image(await QRCode.toDataURL(lunchToken),{fit:[120,120],align:"center"});}
-  if(dinnerToken){doc.moveDown().fontSize(12).text("DINNER QR",{align:"center"});doc.image(await QRCode.toDataURL(dinnerToken),{fit:[120,120],align:"center"});}
+
+async function makePdf(family, id, lunchToken, dinnerToken) {
+  const dir = path.join(process.cwd(), "storage", "passes");
+  fs.mkdirSync(dir, { recursive: true });
+
+  const file = path.join(dir, `family-${id}.pdf`);
+
+  // Landscape A5
+  const doc = new PDFDocument({
+    size: [595.28, 419.53],
+    margin: 25,
+    bufferPages: false
+  });
+
+  const stream = fs.createWriteStream(file);
+  doc.pipe(stream);
+
+  // Gujarati Unicode font
+  const fontPath = path.join(
+    __dirname,
+    "../assets/fonts/NotoSansGujarati-Regular.ttf"
+  );
+
+  if (!fs.existsSync(fontPath)) {
+    throw new Error("Gujarati font file not found: " + fontPath);
+  }
+
+  doc.registerFont("Gujarati", fontPath);
+
+  const green = "#176343";
+  const darkGreen = "#0E4932";
+  const red = "#B43D48";
+  const blue = "#293B80";
+
+  const pageWidth = 595.28;
+  const pageHeight = 419.53;
+
+  // Background
+  doc.rect(0, 0, pageWidth, pageHeight)
+    .fill("#FFFFFF");
+
+  // Decorative outer border
+  doc.lineWidth(4)
+    .strokeColor(green)
+    .roundedRect(10, 10, pageWidth - 20, pageHeight - 20, 12)
+    .stroke();
+
+  doc.lineWidth(1)
+    .strokeColor("#A8CBAE")
+    .roundedRect(17, 17, pageWidth - 34, pageHeight - 34, 9)
+    .stroke();
+
+  // Header
+  doc.font("Gujarati")
+    .fontSize(27)
+    .fillColor(green)
+    .text("સ્નેહ સંમેલન – ૨૦૨૬", 30, 30, {
+      width: pageWidth - 60,
+      align: "center"
+    });
+
+  doc.fontSize(14)
+    .fillColor(blue)
+    .text(
+      "શ્રી સત્તાવીસ ગામ કડવા પાટીદાર સમાજ વિકાસ કેળવણી મંડળ, અમદાવાદ",
+      28, 72,
+      { width: pageWidth - 56, align: "center" }
+    );
+
+  // Optional event details from environment
+  const eventDate = process.env.EVENT_DATE || "";
+  const eventVenue = process.env.EVENT_VENUE || "";
+
+  if (eventDate || eventVenue) {
+    doc.fontSize(10)
+      .fillColor(red)
+      .text(
+        [eventDate, eventVenue].filter(Boolean).join("  |  "),
+        30, 99,
+        { width: pageWidth - 60, align: "center" }
+      );
+  }
+
+  // Family details
+  const detailsY = 120;
+
+  doc.roundedRect(30, detailsY, 535, 55, 7)
+    .fill("#F0F7F1");
+
+  doc.font("Gujarati")
+    .fontSize(11)
+    .fillColor(darkGreen)
+    .text(
+      `પાસ નંબર: 27S-${String(id).padStart(6, "0")}`,
+      43, detailsY + 9
+    );
+
+  doc.text(`પરિવારનું નામ: ${family.family_name || "-"}`, 43, detailsY + 29);
+
+  doc.text(
+    `ગામ: ${family.village || "-"}`,
+    350, detailsY + 29
+  );
+
+  // Meal pass sections
+  const sectionY = 190;
+  const sectionHeight = 190;
+  const sectionWidth = 255;
+
+  const lunchX = 30;
+  const dinnerX = 310;
+
+  function drawMealSection({
+    x,
+    title,
+    quantity,
+    tokenValue,
+    color,
+    background
+  }) {
+    doc.roundedRect(x, sectionY, sectionWidth, sectionHeight, 10)
+      .fill(background);
+
+    doc.lineWidth(1.5)
+      .strokeColor(color)
+      .roundedRect(x, sectionY, sectionWidth, sectionHeight, 10)
+      .stroke();
+
+    doc.font("Gujarati")
+      .fontSize(22)
+      .fillColor(color)
+      .text(title, x + 10, sectionY + 12, {
+        width: sectionWidth - 20,
+        align: "center"
+      });
+
+    doc.fontSize(11)
+      .fillColor("#333333")
+      .text("વ્યક્તિઓની સંખ્યા", x + 10, sectionY + 47, {
+        width: sectionWidth - 20,
+        align: "center"
+      });
+
+    doc.font("Helvetica-Bold")
+      .fontSize(28)
+      .fillColor(color)
+      .text(String(quantity), x + 10, sectionY + 63, {
+        width: sectionWidth - 20,
+        align: "center"
+      });
+
+    if (tokenValue) {
+      const qr = QRCode.toDataURL
+        ? null
+        : null;
+    }
+  }
+
+  drawMealSection({
+    x: lunchX,
+    title: "બપોરનું ભોજન",
+    quantity: family.lunch_qty,
+    tokenValue: lunchToken,
+    color: green,
+    background: "#F0F8F2"
+  });
+
+  drawMealSection({
+    x: dinnerX,
+    title: "રાત્રિ ભોજન",
+    quantity: family.dinner_qty,
+    tokenValue: dinnerToken,
+    color: red,
+    background: "#FFF5F3"
+  });
+
+  // Generate independent QR codes
+  if (lunchToken) {
+    const lunchQR = await QRCode.toDataURL(lunchToken, {
+      errorCorrectionLevel: "H",
+      margin: 1,
+      width: 220
+    });
+
+    doc.image(lunchQR, lunchX + 82, sectionY + 99, {
+      width: 90,
+      height: 90
+    });
+  }
+
+  if (dinnerToken) {
+    const dinnerQR = await QRCode.toDataURL(dinnerToken, {
+      errorCorrectionLevel: "H",
+      margin: 1,
+      width: 220
+    });
+
+    doc.image(dinnerQR, dinnerX + 82, sectionY + 99, {
+      width: 90,
+      height: 90
+    });
+  }
+
+  // Footer
+  doc.font("Gujarati")
+    .fontSize(9)
+    .fillColor(darkGreen)
+    .text(
+      "કૃપા કરીને ભોજન લેતી વખતે સંબંધિત QR કોડ સ્કેન કરાવવો.",
+      30, 390,
+      { width: pageWidth - 60, align: "center" }
+    );
+
   doc.end();
-  await new Promise((resolve,reject)=>{stream.on("finish",resolve);stream.on("error",reject);});
+
+  await new Promise((resolve, reject) => {
+    stream.on("finish", resolve);
+    stream.on("error", reject);
+    doc.on("error", reject);
+  });
+
   return file;
 }
 
