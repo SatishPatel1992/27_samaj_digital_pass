@@ -1,38 +1,48 @@
-# 27 Samaj Digital Pass — Node.js starter
+# 27 Samaj Ahmedabad — Community Website + Digital Pass
 
-Backend starter for the **વડીલ વંદના** digital pass workflow. Uses Node.js 18+, Express, MySQL, Razorpay, PDFKit and QRCode.
+Modern-traditional responsive community website starter for Shri Sattavis Gam K.P. Patidar Samaj, Ahmedabad. Built with Node.js 18+, Express, MySQL, Razorpay Checkout, PDFKit and QRCode.
 
-## Included
-- Family registration and server-side amount calculation: lunch ₹30/person, dinner ₹70/person (stored in paise).
-- Razorpay order creation; server-side signature check and payment fetch; pass is issued only for a captured payment with matching order and amount.
-- PDF pass with separate lunch/dinner QR tokens. Only SHA-256 token hashes are stored in MySQL.
-- Meal redemption with transaction and row lock; prevents redemption beyond the purchased entitlement.
-- Health endpoint and basic rate limiting.
+## Included in this build
+- Responsive public website with Home, About, Activities, Events, Committee, Gallery, Contact and Digital Pass sections.
+- Responsive navigation and Gujarati-inspired visual identity.
+- Family registration form with village, WhatsApp, email, lunch and dinner quantities.
+- Server-side amount calculation (₹30 lunch / ₹70 dinner).
+- Razorpay order creation and server-side signature/payment-capture verification.
+- PDF digital pass generation with separate lunch and dinner QR tokens.
+- QR redemption API with database row lock and entitlement check.
+- `/health` endpoint and static website hosting.
 
-## Setup
-1. Create a new GoDaddy subdomain and separate MySQL database.
-2. Import `database/schema.sql` using phpMyAdmin.
-3. Copy `.env.example` to `.env` and enter database and Razorpay TEST credentials.
-4. Run `npm install`.
-5. In cPanel > Setup Node.js App, select Node 18+, set application root to this folder, startup file to `src/server.js`, and set environment to production.
-6. Restart the app and test `https://your-subdomain/health`.
-7. Test registration/payment/pass/scanning before enabling Razorpay Live Mode.
+## Important content note
+The website intentionally uses generic community descriptions and placeholder committee/contact/gallery content. Confirm official history, mission, office address, contact details, committee names/designations, buildings, events and photographs with the Samaj before publishing them as facts.
 
-## API
-- `POST /api/registrations` — `{familyName,village,whatsapp,email,lunchQty,dinnerQty}`
-- `GET /api/registrations/:id`
-- `POST /api/payments/create-order` — `{familyId}`
-- `POST /api/payments/verify` — `{familyId,razorpay_order_id,razorpay_payment_id,razorpay_signature}`
-- `GET /api/passes/:familyId/pdf`
-- `POST /api/meals/redeem` — `{token,mealType:"LUNCH"|"DINNER",quantity,volunteerName}`
+## Deploy to GoDaddy
+1. Back up the current GitHub repository before replacing any files.
+2. Merge this project into the existing repository. Preserve the GoDaddy-required `package-lock.json`; regenerate it with `npm install` after package changes and commit both package files.
+3. Create a separate MySQL database and import `database/schema.sql` once.
+4. Add the environment variables from `.env.example` in GoDaddy Secrets/Environment settings. Never commit `.env`.
+5. Set `DB_*` values to the database credentials from GoDaddy.
+6. Add Razorpay TEST credentials only. A previously shared secret should be rotated; use a newly generated secret.
+7. Ensure the application root is served by Express and the subdomain points to this Node.js app.
+8. Deploy to Preview first. Check `/`, `/health`, registration, order creation and payment verification.
+9. Use Razorpay test cards/UPI test flows and reconcile test payments before live activation.
 
-## Important before production
-This is a starter scaffold, not a complete production system. Add admin/volunteer authentication and roles, protect PDF downloads and redemption API, implement Razorpay webhook raw-body signature verification plus idempotent captured-event processing, add audit logs/reports/refunds, and test concurrent scans and payment retries. Add WhatsApp Cloud API sender, approved template, consent, delivery logs and retries after Meta setup. Add scanner/front-end UI. PDF generation currently occurs after DB commit; implement a recoverable pass-generation job so a filesystem failure cannot leave a paid family without a PDF.
+## APIs
+- `POST /api/registrations`
+- `POST /api/payments/create-order`
+- `POST /api/payments/verify`
+- `GET /api/passes/:id/pdf`
+- `POST /api/meals/redeem`
 
-The webhook route and WhatsApp integration are not implemented in this starter. Never expose the meal redemption endpoint publicly without authentication.
+## Critical production work still required
+This is a functional website starter, not a fully production-ready community CMS or event payment system. Before live event use:
+- Add admin login, role-based permissions, content management for committee/news/events/gallery/buildings and audit logs.
+- Protect PDF downloads with expiring signed links or authenticated access; current family-ID PDF route is not sufficient for production.
+- Add Razorpay webhook verification with raw-body signature checking, event-id idempotency, reconciliation and refund handling.
+- Make pass/PDF issuance recoverable and idempotent if the database commits but PDF generation fails.
+- Add volunteer authentication to meal redemption; do not expose `/api/meals/redeem` publicly.
+- Add consent, Meta-approved WhatsApp template, PDF sending, delivery logs and retries.
+- Add spam protection, privacy notice, terms, retention policy, backups and security review.
+- Add real official images and verified Samaj information; do not use invented committee or contact details.
 
-## Physical pass separation
-This application is for digital passes only. Physical paper registration, paper payment records and paper meal registers remain separate and must not use this QR scanner or digital database.
-
-## Secrets
-Never commit `.env` or API secrets to GitHub. Rotate any Razorpay secret previously shared in chat and use newly generated credentials.
+## Physical passes
+This digital application is only for online digital passes. The separate paper-pass registration, collection and meal register process remains entirely manual and must not be entered into this digital scanner/database.
