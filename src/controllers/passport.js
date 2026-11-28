@@ -250,16 +250,6 @@ async function makePdf(family, id, lunchToken, dinnerToken) {
     });
   }
 
-  // Footer
-  doc.font("Gujarati")
-    .fontSize(9)
-    .fillColor(darkGreen)
-    .text(
-      "કૃપા કરીને ભોજન લેતી વખતે સંબંધિત QR કોડ સ્કેન કરાવવો.",
-      30, 390,
-      { width: pageWidth - 60, align: "center" }
-    );
-
   doc.end();
 
   await new Promise((resolve, reject) => {
