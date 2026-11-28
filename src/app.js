@@ -5,9 +5,9 @@ const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 const routes = require("./routes");
 const path = require("path");
+const app = express();
 
 app.use(express.static(path.join(__dirname, "../public")));
-const app = express();
 
 app.use(helmet());
 
