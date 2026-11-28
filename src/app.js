@@ -8,15 +8,48 @@ const app=express();
 
 app.set('trust proxy', 1);
 
-app.use(helmet({contentSecurityPolicy:{directives:{
-  defaultSrc:["'self'"],
-  scriptSrc:["'self'","https://checkout.razorpay.com"],
-  styleSrc:["'self'","'unsafe-inline'","https://fonts.googleapis.com"],
-  fontSrc:["'self'","https://fonts.gstatic.com","data:"],
-  imgSrc:["'self'","data:","https:"],
-  connectSrc:["'self'","https://api.razorpay.com"],
-  frameSrc:["https://api.razorpay.com","https://checkout.razorpay.com"]
-}}}));
+
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+
+      scriptSrc: [
+        "'self'",
+        "https://checkout.razorpay.com"
+      ],
+
+      styleSrc: [
+        "'self'",
+        "'unsafe-inline'",
+        "https://fonts.googleapis.com"
+      ],
+
+      fontSrc: [
+        "'self'",
+        "https://fonts.gstatic.com",
+        "data:"
+      ],
+
+      imgSrc: [
+        "'self'",
+        "data:",
+        "https:"
+      ],
+
+      connectSrc: [
+        "'self'",
+        "https://api.razorpay.com",
+        "https://lumberjack.razorpay.com"
+      ],
+
+      frameSrc: [
+        "https://api.razorpay.com",
+        "https://checkout.razorpay.com"
+      ]
+    }
+  }
+}));
 app.use(cors({origin:process.env.CORS_ORIGIN?process.env.CORS_ORIGIN.split(","):false}));
 app.use(express.json({limit:"1mb"}));
 app.use(express.static(path.join(__dirname,"../public")));
