@@ -44,7 +44,7 @@ document.getElementById("registrationForm").addEventListener("submit",async e=>{
   const order=await post("/api/payments/create-order",{familyId:registration.familyId});
   const checkout=new Razorpay({
    key:order.keyId,amount:order.amount,currency:order.currency,name:"27 Samaj Ahmedabad",
-   description:"વડીલ વંદના · Digital Pass",order_id:order.orderId,
+   description:"સ્નેહ સંમેલન – ૨૦૨૬",order_id:order.orderId,
    prefill:{name:payload.familyName,email:payload.email,contact:payload.whatsapp},
    theme:{color:"#174b38"},
    handler:async function(response){
