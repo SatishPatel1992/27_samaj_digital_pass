@@ -292,14 +292,48 @@ exports.verify = asyncRoute(async (req,res) => {
   finally {conn.release();}
 });
 
-exports.download = asyncRoute(async (req,res) => {
-  const id=Number(req.params.id);
-  const [rows]=await pool.execute("SELECT id FROM passes WHERE family_id=? AND status='ISSUED'",[id]);
-  if(!rows.length) return res.status(404).json({success:false,message:"Pass not found"});
-  const file=path.join(process.cwd(),"storage","passes",`family-${id}.pdf`);
-  if(!fs.existsSync(file)) return res.status(404).json({success:false,message:"PDF is being prepared; contact support"});
-  // TODO: replace public family ID access with an expiring signed download token before live launch.
-  res.download(file,`27-samaj-pass-${id}.pdf`);
+exports.download = asyncRoute(async (req, res) => {
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid pass ID"
+    });
+  }
+
+  const [rows] = await pool.execute(
+    `SELECT p.id
+     FROM passes p
+     JOIN families f ON f.id = p.family_id
+     WHERE p.family_id = ?
+       AND p.status = 'ISSUED'
+       AND f.payment_status = 'PAID'`,
+    [id]
+  );
+
+  if (!rows.length) {
+    return res.status(404).json({
+      success: false,
+      message: "Pass not found"
+    });
+  }
+
+  const file = path.join(
+    process.cwd(),
+    "storage",
+    "passes",
+    `family-${id}.pdf`
+  );
+
+  if (!fs.existsSync(file)) {
+    return res.status(404).json({
+      success: false,
+      message: "PDF is being prepared"
+    });
+  }
+
+  res.download(file, `27-samaj-pass-${id}.pdf`);
 });
 
 exports.redeem = asyncRoute(async (req,res) => {
