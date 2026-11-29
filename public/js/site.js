@@ -55,9 +55,39 @@ document.getElementById("registrationForm").addEventListener("submit",async e=>{
       razorpay_payment_id:response.razorpay_payment_id,
       razorpay_signature:response.razorpay_signature
      });
-     if(verified.success){
-      document.querySelector(".form-card").innerHTML=`<div class="success-panel"><div class="success-icon">✓</div><span class="form-step">PAYMENT VERIFIED</span><h3>તમારી નોંધણી સફળ થઈ!</h3><p>તમારો ડિજિટલ ભોજન પાસ તૈયાર છે.</p><a class="btn btn-gold" href="${verified.downloadUrl}" target="_blank" rel="noopener">ડિજિટલ ભોજન પાસ ડાઉનલોડ કરો →</a><p class="form-terms">બપોર અને રાત્રિ ભોજન સમયે તમારો પાસ સાથે રાખશો.</p></div>`;
-     }
+     
+if (verified.success) {
+  const formCard = document.querySelector(".form-card");
+
+  formCard.innerHTML = `
+    <div class="success-panel">
+      <div class="success-icon">✓</div>
+      <span class="form-step">PAYMENT VERIFIED</span>
+      <h3>તમારી નોંધણી સફળ થઈ!</h3>
+      <p>તમારો ડિજિટલ ભોજન પાસ ડાઉનલોડ થઈ રહ્યો છે...</p>
+      <p class="form-terms">
+        બપોર અને રાત્રિ ભોજન સમયે તમારો પાસ સાથે રાખશો.
+      </p>
+    </div>
+  `;
+
+  if (verified.passReady && verified.downloadUrl) {
+    const link = document.createElement("a");
+
+    link.href = verified.downloadUrl;
+    link.download = `27-samaj-pass-${registration.familyId}.pdf`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+  } else {
+    formCard.querySelector(".success-panel").insertAdjacentHTML(
+      "beforeend",
+      `<p>તમારો પાસ તૈયાર થઈ રહ્યો છે. કૃપા કરીને થોડીવાર પછી ફરી પ્રયાસ કરો.</p>`
+    );
+  }
+}
     }catch(err){errorBox.textContent="ચુકવણી મળી છે, પરંતુ ચકાસણી બાકી છે: "+err.message;payButton.disabled=false;payButton.textContent="ફરી ચકાસો";}
    },
    modal:{ondismiss:function(){payButton.disabled=false;payButton.textContent="ચુકવણી માટે આગળ વધો →";}}
