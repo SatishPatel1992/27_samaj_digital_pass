@@ -197,12 +197,6 @@ async function makePdf(family, id, lunchToken, dinnerToken) {
         width: sectionWidth - 20,
         align: "center"
       });
-
-    if (tokenValue) {
-      const qr = QRCode.toDataURL
-        ? null
-        : null;
-    }
   }
 
   drawMealSection({
