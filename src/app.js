@@ -52,11 +52,15 @@ app.use(helmet({
 }));
 app.use(cors({origin:process.env.CORS_ORIGIN?process.env.CORS_ORIGIN.split(","):false}));
 app.use(express.json({limit:"1mb"}));
+app.use(express.urlencoded({extended:true,limit:"1mb"}));
 app.use(express.static(path.join(__dirname,"../public")));
 app.get("/health",(_req,res)=>res.json({ok:true}));
 app.post("/api/registrations",rateLimit({windowMs:60000,limit:15}),pass.register);
 app.post("/api/payments/create-order",rateLimit({windowMs:60000,limit:15}),pass.createOrder);
 app.post("/api/payments/verify",rateLimit({windowMs:60000,limit:15}),pass.verify);
+app.post("/api/payments/callback",pass.callback);
+app.get("/api/payments/callback",pass.callback);
+app.get("/api/payments/status",rateLimit({windowMs:60000,limit:40}),pass.status);
 app.get("/api/passes/:id/pdf",pass.download);
 app.post("/api/meals/redeem",rateLimit({windowMs:60000,limit:30}),pass.redeem);
 app.use((req,res)=>res.status(404).json({success:false,message:"Not found"}));

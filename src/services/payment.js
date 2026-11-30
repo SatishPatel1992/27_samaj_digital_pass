@@ -109,8 +109,32 @@ async function fetchPayment(paymentId) {
   }
 }
 
+// Payments attached to an order. Used when the browser returns without a signature.
+async function fetchOrderPayments(orderId) {
+  try {
+    const result = await razorpayClient().orders.fetchPayments(orderId);
+    const items = Array.isArray(result?.items) ? result.items : [];
+
+    console.log("Razorpay order payments:", {
+      orderId,
+      count: items.length,
+      statuses: items.map((item) => item.status)
+    });
+
+    return items;
+  } catch (error) {
+    console.error("Razorpay Order Payments Fetch Failed:", {
+      orderId,
+      message: error.message,
+      description: error.error?.description
+    });
+    throw error;
+  }
+}
+
 module.exports = {
   createOrder,
   verifySignature,
-  fetchPayment
+  fetchPayment,
+  fetchOrderPayments
 };

@@ -255,41 +255,207 @@ async function makePdf(family, id, lunchToken, dinnerToken) {
   return file;
 }
 
-exports.verify = asyncRoute(async (req,res) => {
-  const {familyId,razorpay_order_id,razorpay_payment_id,razorpay_signature}=req.body;
-  if(!familyId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature)
-    return res.status(400).json({success:false,message:"Missing payment fields"});
-  if(!pay.verifySignature(razorpay_order_id,razorpay_payment_id,razorpay_signature))
-    return res.status(400).json({success:false,message:"Invalid payment signature"});
-  const payment=await pay.fetchPayment(razorpay_payment_id);
-  if(payment.order_id!==razorpay_order_id || payment.status!=="captured")
-    return res.status(400).json({success:false,message:"Payment is not captured"});
-  const conn=await pool.getConnection();
-  let pdfReady=false;
+function pdfPath(familyId) {
+  return path.join(process.cwd(), "storage", "passes", `family-${familyId}.pdf`);
+}
+
+function passNumber(familyId) {
+  return `27S-${String(familyId).padStart(6, "0")}`;
+}
+
+// Record a captured Razorpay payment and issue the meal pass once.
+async function settleCapturedPayment(orderId, payment, signatureVerified) {
+  if (!payment || payment.order_id !== orderId || payment.status !== "captured") {
+    throw Object.assign(new Error("Payment is not captured"), { status: 400 });
+  }
+
+  const conn = await pool.getConnection();
+  let family;
+  let shouldMakePdf = false;
+  let lunch = null;
+  let dinner = null;
+
   try {
     await conn.beginTransaction();
-    const [families]=await conn.execute("SELECT * FROM families WHERE id=? FOR UPDATE",[Number(familyId)]);
-    if(!families.length) throw Object.assign(new Error("Registration not found"),{status:404});
-    const family=families[0];
-    const [orders]=await conn.execute("SELECT * FROM payments WHERE family_id=? AND razorpay_order_id=? FOR UPDATE",[family.id,razorpay_order_id]);
-    if(!orders.length || Number(orders[0].amount_paise)!==Number(payment.amount))
-      throw Object.assign(new Error("Payment amount/order mismatch"),{status:400});
-    if(family.payment_status!=="PAID"){
-      const lunch=family.lunch_qty?token():null, dinner=family.dinner_qty?token():null;
-      await conn.execute("UPDATE payments SET razorpay_payment_id=?,status='CAPTURED',signature_verified=1 WHERE id=?",[razorpay_payment_id,orders[0].id]);
-      await conn.execute("UPDATE families SET payment_status='PAID' WHERE id=?",[family.id]);
-      await conn.execute("INSERT INTO passes(family_id,pass_number,lunch_token_hash,dinner_token_hash) VALUES(?,?,?,?)",
-        [family.id,`27S-${String(family.id).padStart(6,"0")}`,lunch?hash(lunch):null,dinner?hash(dinner):null]);
-      await conn.commit();
-      await makePdf(family,family.id,lunch,dinner);
-      pdfReady=true;
-    } else {
-      await conn.commit();
-      pdfReady=fs.existsSync(path.join(process.cwd(),"storage","passes",`family-${family.id}.pdf`));
+    const [orders] = await conn.execute(
+      "SELECT * FROM payments WHERE razorpay_order_id=? FOR UPDATE",
+      [orderId]
+    );
+    if (!orders.length || Number(orders[0].amount_paise) !== Number(payment.amount)) {
+      throw Object.assign(new Error("Payment amount/order mismatch"), { status: 400 });
     }
-    res.json({success:true,message:"Payment verified",passReady:pdfReady,downloadUrl:`/api/passes/${family.id}/pdf`});
-  } catch(e) { try{await conn.rollback();}catch(_){} throw e; }
-  finally {conn.release();}
+
+    const [families] = await conn.execute(
+      "SELECT * FROM families WHERE id=? FOR UPDATE",
+      [orders[0].family_id]
+    );
+    if (!families.length) {
+      throw Object.assign(new Error("Registration not found"), { status: 404 });
+    }
+
+    family = families[0];
+    await conn.execute(
+      "UPDATE payments SET razorpay_payment_id=?, status='CAPTURED', signature_verified=? WHERE id=? AND status<>'CAPTURED'",
+      [payment.id, signatureVerified ? 1 : 0, orders[0].id]
+    );
+
+    if (family.payment_status !== "PAID") {
+      lunch = family.lunch_qty ? token() : null;
+      dinner = family.dinner_qty ? token() : null;
+      await conn.execute("UPDATE families SET payment_status='PAID' WHERE id=?", [family.id]);
+      await conn.execute(
+        "INSERT INTO passes(family_id,pass_number,lunch_token_hash,dinner_token_hash) VALUES(?,?,?,?)",
+        [family.id, passNumber(family.id), lunch ? hash(lunch) : null, dinner ? hash(dinner) : null]
+      );
+      shouldMakePdf = true;
+    }
+
+    await conn.commit();
+  } catch (error) {
+    try { await conn.rollback(); } catch (_) {}
+    throw error;
+  } finally {
+    conn.release();
+  }
+
+  if (shouldMakePdf) {
+    try {
+      await makePdf(family, family.id, lunch, dinner);
+    } catch (error) {
+      console.error("Pass PDF failed after payment:", error.message);
+    }
+  }
+
+  return family.id;
+}
+
+async function paymentSnapshot(orderId) {
+  const [rows] = await pool.execute(
+    `SELECT f.id family_id, f.family_name, f.village, f.lunch_qty, f.dinner_qty,
+            f.amount_paise, f.payment_status, p.status payment_row_status, ps.pass_number
+     FROM payments p
+     JOIN families f ON f.id = p.family_id
+     LEFT JOIN passes ps ON ps.family_id = f.id
+     WHERE p.razorpay_order_id=?`,
+    [orderId]
+  );
+  if (!rows.length) return null;
+
+  const row = rows[0];
+  const ready = row.payment_status === "PAID" && fs.existsSync(pdfPath(row.family_id));
+  let state = "pending";
+  if (row.payment_status === "PAID" && ready) state = "paid";
+  else if (row.payment_status === "PAID") state = "pass_pending";
+  else if (row.payment_row_status === "FAILED") state = "failed";
+
+  return {
+    success: true,
+    state,
+    familyName: row.family_name,
+    village: row.village || "",
+    lunchQty: row.lunch_qty,
+    dinnerQty: row.dinner_qty,
+    amountPaise: row.amount_paise,
+    passNumber: row.pass_number || null,
+    downloadUrl: ready ? `/api/passes/${row.family_id}/pdf` : null
+  };
+}
+
+exports.verify = asyncRoute(async (req, res) => {
+  const { familyId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+  if (!familyId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.status(400).json({ success: false, message: "Missing payment fields" });
+  }
+  if (!pay.verifySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
+    return res.status(400).json({ success: false, message: "Invalid payment signature" });
+  }
+
+  const [owned] = await pool.execute(
+    "SELECT family_id FROM payments WHERE razorpay_order_id=?",
+    [razorpay_order_id]
+  );
+  if (!owned.length || Number(owned[0].family_id) !== Number(familyId)) {
+    return res.status(400).json({ success: false, message: "Registration does not match this payment" });
+  }
+
+  const payment = await pay.fetchPayment(razorpay_payment_id);
+  await settleCapturedPayment(razorpay_order_id, payment, true);
+
+  const snapshot = await paymentSnapshot(razorpay_order_id);
+  res.json({
+    success: true,
+    message: "Payment verified",
+    passReady: snapshot.state === "paid",
+    downloadUrl: snapshot.downloadUrl,
+    ...snapshot
+  });
+});
+
+exports.callback = asyncRoute(async (req, res) => {
+  const payload = { ...req.query, ...req.body };
+  const orderId = payload.razorpay_order_id;
+  const paymentId = payload.razorpay_payment_id;
+  const signature = payload.razorpay_signature;
+  const resultUrl = (id) => `/payment-result.html?order=${encodeURIComponent(id)}`;
+
+  if (orderId && paymentId && signature && pay.verifySignature(orderId, paymentId, signature)) {
+    try {
+      const payment = await pay.fetchPayment(paymentId);
+      await settleCapturedPayment(orderId, payment, true);
+    } catch (error) {
+      console.error("Payment callback could not settle:", error.message);
+    }
+    return res.redirect(303, resultUrl(orderId));
+  }
+
+  let failedOrder = orderId || "";
+  const metadata = payload.error?.metadata;
+  if (!failedOrder && metadata) {
+    try {
+      const parsed = typeof metadata === "string" ? JSON.parse(metadata) : metadata;
+      failedOrder = parsed.order_id || "";
+    } catch (_) {}
+  }
+
+  if (failedOrder) {
+    await pool.execute(
+      "UPDATE payments SET status='FAILED' WHERE razorpay_order_id=? AND status='CREATED'",
+      [failedOrder]
+    );
+    return res.redirect(303, resultUrl(failedOrder));
+  }
+
+  return res.redirect(303, "/payment-result.html?outcome=failed");
+});
+
+exports.status = asyncRoute(async (req, res) => {
+  const orderId = String(req.query.order || "");
+  if (!/^order_[A-Za-z0-9]+$/.test(orderId)) {
+    return res.status(400).json({ success: false, state: "unknown" });
+  }
+
+  let snapshot = await paymentSnapshot(orderId);
+  if (!snapshot) return res.status(404).json({ success: false, state: "unknown" });
+  if (snapshot.state === "pending" || snapshot.state === "failed") {
+    try {
+      const items = await pay.fetchOrderPayments(orderId);
+      const captured = items.find((item) => item.status === "captured");
+      if (captured) {
+        await settleCapturedPayment(orderId, captured, false);
+        snapshot = await paymentSnapshot(orderId);
+      } else if (snapshot.state === "pending" && items.some((item) => item.status === "failed")) {
+        await pool.execute(
+          "UPDATE payments SET status='FAILED' WHERE razorpay_order_id=? AND status='CREATED'",
+          [orderId]
+        );
+        snapshot = await paymentSnapshot(orderId);
+      }
+    } catch (error) {
+      console.error("Payment status recovery failed:", error.message);
+    }
+  }
+
+  res.json(snapshot);
 });
 
 exports.download = asyncRoute(async (req, res) => {

@@ -8,6 +8,7 @@
 .office-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
 .office-card{background:#fff;border:1px solid #e6e7df;border-top:3px solid var(--gold);padding:20px 19px;min-height:132px}
 .office-card span,.patron-panel span{display:block;color:#9a753b;font-size:10px;font-weight:700;letter-spacing:.06em}
+.office-card span{font-family:'Noto Sans Gujarati','DM Sans',sans-serif;font-size:13px;letter-spacing:.02em;line-height:1.45}
 .office-card strong,.patron-panel strong{display:block;color:var(--green);font-family:'Noto Sans Gujarati',Georgia,serif;font-size:17px;margin:9px 0 3px}
 .office-card small,.patron-panel small{color:var(--muted);font-size:11px}
 .patron-panel{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px;background:#f7f4ec;padding:23px}
@@ -64,4 +65,26 @@
  .program-details ul{grid-template-columns:1fr}.program-cta{align-items:flex-start;flex-direction:column}
  .karobari-grid{grid-template-columns:1fr}.directory-tools{align-items:flex-start;flex-direction:column}
  .karobari-card{grid-template-columns:34px 1fr auto}.karobari-card strong{font-size:13px}
+}
+.result-page{min-height:calc(100vh - 82px);background:linear-gradient(#f7f4ec,#fff);padding:56px 0}
+.result-card{width:min(560px,100%);margin:auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:36px 28px 28px;text-align:center;box-shadow:0 18px 50px #123e3012}
+.result-icon{width:74px;height:74px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:700}
+.result-icon.ok{background:#e7f6ee;color:#176343}
+.result-icon.bad{background:#fdecee;color:#b43d48}
+.result-icon.wait{background:#fff6e8;color:#9a6b1f}
+.result-card h1{margin:0 0 8px;color:var(--green);font-family:'Noto Sans Gujarati',Georgia,serif;font-size:30px;line-height:1.35}
+.result-lead,.result-note{font-family:'Noto Sans Gujarati','DM Sans',sans-serif;color:var(--muted)}
+.result-lead{margin:0 0 18px}
+.result-meta{text-align:left;background:#f7f4ec;border-radius:12px;padding:8px 16px;margin:0 0 18px}
+.result-meta div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid #ebe6da;font-family:'Noto Sans Gujarati','DM Sans',sans-serif}
+.result-meta div:last-child{border-bottom:0}
+.result-meta span{color:var(--muted)}
+.result-meta strong{color:var(--green);text-align:right}
+.result-actions{display:flex;flex-direction:column;gap:10px}
+.result-actions .btn{justify-content:center}
+.result-note{margin:14px 0 0;font-size:14px}
+@media(max-width:760px){
+ .result-page{padding:28px 0 48px}
+ .result-card{padding:28px 18px 22px}
+ .result-card h1{font-size:26px}
 }

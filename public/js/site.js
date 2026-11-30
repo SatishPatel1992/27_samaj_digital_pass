@@ -47,52 +47,25 @@ document.getElementById("registrationForm").addEventListener("submit",async e=>{
    description:"સ્નેહ સંમેલન – ૨૦૨૬",order_id:order.orderId,
    prefill:{name:payload.familyName,email:payload.email,contact:payload.whatsapp},
    theme:{color:"#174b38"},
+   callback_url:location.origin+"/api/payments/callback",
+   redirect:true,
    handler:async function(response){
+    const resultUrl="/payment-result.html?order="+encodeURIComponent(response.razorpay_order_id||order.orderId);
     try{
-     const verified=await post("/api/payments/verify",{
+     await post("/api/payments/verify",{
       familyId:registration.familyId,
       razorpay_order_id:response.razorpay_order_id,
       razorpay_payment_id:response.razorpay_payment_id,
       razorpay_signature:response.razorpay_signature
      });
-     
-if (verified.success) {
-  const formCard = document.querySelector(".form-card");
-
-  formCard.innerHTML = `
-    <div class="success-panel">
-      <div class="success-icon">✓</div>
-      <span class="form-step">PAYMENT VERIFIED</span>
-      <h3>તમારી નોંધણી સફળ થઈ!</h3>
-      <p>તમારો ડિજિટલ ભોજન પાસ ડાઉનલોડ થઈ રહ્યો છે...</p>
-      <p class="form-terms">
-        બપોર અને રાત્રિ ભોજન સમયે તમારો પાસ સાથે રાખશો.
-      </p>
-    </div>
-  `;
-
-  if (verified.passReady && verified.downloadUrl) {
-    const link = document.createElement("a");
-
-    link.href = verified.downloadUrl;
-    link.download = `27-samaj-pass-${registration.familyId}.pdf`;
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-  } else {
-    formCard.querySelector(".success-panel").insertAdjacentHTML(
-      "beforeend",
-      `<p>તમારો પાસ તૈયાર થઈ રહ્યો છે. કૃપા કરીને થોડીવાર પછી ફરી પ્રયાસ કરો.</p>`
-    );
-  }
-}
-    }catch(err){errorBox.textContent="ચુકવણી મળી છે, પરંતુ ચકાસણી બાકી છે: "+err.message;payButton.disabled=false;payButton.textContent="ફરી ચકાસો";}
+    }catch(err){console.error(err);}
+    window.location.href=resultUrl;
    },
    modal:{ondismiss:function(){payButton.disabled=false;payButton.textContent="ચુકવણી માટે આગળ વધો →";}}
   });
-  checkout.on("payment.failed",function(r){errorBox.textContent=r.error?.description||"ચુકવણી નિષ્ફળ ગઈ. કૃપા કરીને ફરી પ્રયાસ કરો.";payButton.disabled=false;payButton.textContent="ચુકવણી માટે આગળ વધો →";});
+  checkout.on("payment.failed",function(){
+   window.location.href="/payment-result.html?order="+encodeURIComponent(order.orderId);
+  });
   checkout.open();
  }catch(err){errorBox.textContent=err.message;payButton.disabled=false;payButton.textContent="ચુકવણી માટે આગળ વધો →";}
 });
