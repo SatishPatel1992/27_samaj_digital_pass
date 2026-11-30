@@ -502,23 +502,186 @@ exports.download = asyncRoute(async (req, res) => {
   res.download(file, `27-samaj-pass-${id}.pdf`);
 });
 
-exports.redeem = asyncRoute(async (req,res) => {
-  const schema=Joi.object({token:Joi.string().hex().length(64).required(),mealType:Joi.string().valid("LUNCH","DINNER").required(),quantity:Joi.number().integer().min(1).max(100).default(1),volunteerName:Joi.string().max(120).allow("",null)});
-  const {error,value}=schema.validate(req.body);
-  if(error)return res.status(400).json({success:false,message:error.message});
-  const column=value.mealType==="LUNCH"?"lunch_token_hash":"dinner_token_hash";
-  const conn=await pool.getConnection();
-  try{
+const mealCheckSchema = Joi.object({
+  token: Joi.string().hex().length(64).required(),
+  mealType: Joi.string().valid("LUNCH", "DINNER").required()
+});
+
+async function loadPassForToken(conn, tokenValue, lock) {
+  const tokenHash = hash(tokenValue);
+  const [rows] = await conn.execute(
+    `SELECT p.id pass_id, p.family_id, p.pass_number,
+            p.lunch_token_hash, p.dinner_token_hash,
+            f.payment_status, f.family_name, f.village, f.lunch_qty, f.dinner_qty
+     FROM passes p
+     JOIN families f ON f.id = p.family_id
+     WHERE p.status = 'ISSUED'
+       AND (p.lunch_token_hash = ? OR p.dinner_token_hash = ?)${lock ? " FOR UPDATE" : ""}`,
+    [tokenHash, tokenHash]
+  );
+  if (!rows.length) return null;
+  const row = rows[0];
+  const matched = row.lunch_token_hash === tokenHash ? "LUNCH"
+    : row.dinner_token_hash === tokenHash ? "DINNER"
+    : null;
+  return { row, matched };
+}
+
+async function usedMeals(conn, passId, mealType) {
+  const [used] = await conn.execute(
+    "SELECT COALESCE(SUM(quantity),0) total FROM meal_transactions WHERE pass_id=? AND meal_type=?",
+    [passId, mealType]
+  );
+  return Number(used[0].total);
+}
+
+function passSummary(row, mealType) {
+  return {
+    passNumber: row.pass_number,
+    familyName: row.family_name,
+    village: row.village || "",
+    mealType
+  };
+}
+
+async function inspectPass(conn, tokenValue, requestedMeal) {
+  const found = await loadPassForToken(conn, tokenValue, false);
+  if (!found || !found.matched) {
+    return {
+      status: 404,
+      body: { success: false, code: "INVALID_QR", message: "Invalid QR code" }
+    };
+  }
+
+  const summary = passSummary(found.row, found.matched);
+  if (found.matched !== requestedMeal) {
+    return {
+      status: 409,
+      body: {
+        success: false,
+        code: "WRONG_MEAL",
+        message: found.matched === "LUNCH"
+          ? "This QR code is for lunch"
+          : "This QR code is for dinner",
+        actualMeal: found.matched,
+        ...summary
+      }
+    };
+  }
+
+  if (found.row.payment_status !== "PAID") {
+    return {
+      status: 403,
+      body: {
+        success: false,
+        code: "PAYMENT_PENDING",
+        message: "Payment not verified",
+        ...summary
+      }
+    };
+  }
+
+  const allocated = found.matched === "LUNCH" ? found.row.lunch_qty : found.row.dinner_qty;
+  const used = await usedMeals(conn, found.row.pass_id, found.matched);
+  return {
+    status: 200,
+    body: {
+      success: true,
+      ...summary,
+      allocated,
+      used,
+      remaining: allocated - used
+    }
+  };
+}
+
+exports.lookup = asyncRoute(async (req, res) => {
+  const { error, value } = mealCheckSchema.validate(req.body);
+  if (error) return res.status(400).json({ success: false, message: error.message });
+
+  const conn = await pool.getConnection();
+  try {
+    const result = await inspectPass(conn, value.token, value.mealType);
+    res.status(result.status).json(result.body);
+  } finally {
+    conn.release();
+  }
+});
+
+exports.redeem = asyncRoute(async (req, res) => {
+  const schema = mealCheckSchema.keys({
+    quantity: Joi.number().integer().min(1).max(100).default(1),
+    volunteerName: Joi.string().trim().max(120).allow("", null)
+  });
+  const { error, value } = schema.validate(req.body);
+  if (error) return res.status(400).json({ success: false, message: error.message });
+
+  const conn = await pool.getConnection();
+  try {
     await conn.beginTransaction();
-    const [rows]=await conn.execute(`SELECT p.id pass_id,p.family_id,f.payment_status,f.lunch_qty,f.dinner_qty FROM passes p JOIN families f ON f.id=p.family_id WHERE p.${column}=? AND p.status='ISSUED' FOR UPDATE`,[hash(value.token)]);
-    if(!rows.length){await conn.rollback();return res.status(404).json({success:false,message:"Invalid QR code"});}
-    const row=rows[0];
-    if(row.payment_status!=="PAID"){await conn.rollback();return res.status(403).json({success:false,message:"Payment not verified"});}
-    const [used]=await conn.execute("SELECT COALESCE(SUM(quantity),0) total FROM meal_transactions WHERE pass_id=? AND meal_type=?",[row.pass_id,value.mealType]);
-    const allocated=value.mealType==="LUNCH"?row.lunch_qty:row.dinner_qty;
-    const remaining=allocated-Number(used[0].total);
-    if(value.quantity>remaining){await conn.rollback();return res.status(409).json({success:false,message:"Exceeds remaining quantity",remaining});}
-    await conn.execute("INSERT INTO meal_transactions(pass_id,family_id,meal_type,quantity,volunteer_name) VALUES(?,?,?,?,?)",[row.pass_id,row.family_id,value.mealType,value.quantity,value.volunteerName||null]);
-    await conn.commit();res.json({success:true,redeemed:value.quantity,remaining:remaining-value.quantity});
-  }catch(e){await conn.rollback();throw e;}finally{conn.release();}
+    const found = await loadPassForToken(conn, value.token, true);
+    if (!found || !found.matched) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, code: "INVALID_QR", message: "Invalid QR code" });
+    }
+
+    const summary = passSummary(found.row, found.matched);
+    if (found.matched !== value.mealType) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        code: "WRONG_MEAL",
+        message: found.matched === "LUNCH"
+          ? "This QR code is for lunch"
+          : "This QR code is for dinner",
+        actualMeal: found.matched,
+        ...summary
+      });
+    }
+
+    if (found.row.payment_status !== "PAID") {
+      await conn.rollback();
+      return res.status(403).json({
+        success: false,
+        code: "PAYMENT_PENDING",
+        message: "Payment not verified",
+        ...summary
+      });
+    }
+
+    const allocated = found.matched === "LUNCH" ? found.row.lunch_qty : found.row.dinner_qty;
+    const used = await usedMeals(conn, found.row.pass_id, found.matched);
+    const remaining = allocated - used;
+    if (value.quantity > remaining) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        code: "EXCEEDS_REMAINING",
+        message: "Exceeds remaining quantity",
+        remaining,
+        allocated,
+        used,
+        ...summary
+      });
+    }
+
+    await conn.execute(
+      "INSERT INTO meal_transactions(pass_id,family_id,meal_type,quantity,volunteer_name) VALUES(?,?,?,?,?)",
+      [found.row.pass_id, found.row.family_id, value.mealType, value.quantity, value.volunteerName || null]
+    );
+    await conn.commit();
+    res.json({
+      success: true,
+      redeemed: value.quantity,
+      remaining: remaining - value.quantity,
+      allocated,
+      used: used + value.quantity,
+      ...summary
+    });
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
 });

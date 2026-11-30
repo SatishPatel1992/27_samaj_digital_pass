@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ભોજન પાસ ચકાસણી | 27 Samaj</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/scan.css">
+</head>
+<body>
+<header class="scan-top">
+  <a class="scan-brand" href="/">
+    <img src="/images/27-samaj-logo.jpeg" alt="">
+    <span><strong>ભોજન પાસ ચકાસણી</strong><small>સ્નેહ સંમેલન – ૨૦૨૬</small></span>
+  </a>
+</header>
+<main class="scan-main">
+  <section id="pinPanel" class="card" hidden>
+    <p class="kicker">સ્વયંસેવક પ્રવેશ</p>
+    <h1>સ્કેનર પિન દાખલ કરો</h1>
+    <label>પિન<input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" maxlength="40"></label>
+    <p class="msg" id="pinError" role="alert"></p>
+    <button class="btn" id="pinButton" type="button">આગળ વધો</button>
+  </section>
+
+  <section id="desk" class="card">
+    <p class="kicker">કાઉન્ટર</p>
+    <h1>QR કોડ સ્કેન કરો</h1>
+    <label>સ્વયંસેવકનું નામ<input id="volunteerName" maxlength="120" placeholder="તમારું નામ" autocomplete="name"></label>
+    <div class="meal-switch" role="group" aria-label="ભોજન">
+      <button type="button" id="lunchButton" class="meal on" data-meal="LUNCH">બપોરનું ભોજન</button>
+      <button type="button" id="dinnerButton" class="meal" data-meal="DINNER">રાત્રિ ભોજન</button>
+    </div>
+    <button class="btn" id="startCamera" type="button">કેમેરા શરૂ કરો</button>
+    <button class="btn ghost" id="stopCamera" type="button" hidden>કેમેરા બંધ કરો</button>
+    <div id="reader" hidden></div>
+    <p class="hint" id="cameraHint">બપોરના કાઉન્ટર પર ફક્ત બપોરનો QR, અને રાત્રિના કાઉન્ટર પર ફક્ત રાત્રિનો QR ચાલશે.</p>
+    <details class="manual">
+      <summary>QR ન ખુલે તો ટોકન અહીં લખો</summary>
+      <label>પાસ ટોકન<textarea id="manualToken" rows="3" spellcheck="false" placeholder="64 અક્ષરનો કોડ"></textarea></label>
+      <button class="btn ghost" id="manualCheck" type="button">આ ટોકન ચકાસો</button>
+    </details>
+  </section>
+
+  <section id="result" class="card result" hidden>
+    <div class="banner" id="banner"></div>
+    <h2 id="resultTitle"></h2>
+    <p class="lead" id="resultLead"></p>
+    <dl class="facts" id="facts"></dl>
+    <div id="redeemBox" hidden>
+      <div class="qty">
+        <span>આ વખતે કેટલા જમશે?</span>
+        <div class="stepper">
+          <button type="button" id="qtyDown" aria-label="ઘટાડો">−</button>
+          <strong id="qtyValue">1</strong>
+          <button type="button" id="qtyUp" aria-label="વધારો">+</button>
+        </div>
+      </div>
+      <button class="btn" id="redeemButton" type="button">ભોજન નોંધો</button>
+    </div>
+    <button class="btn ghost" id="nextScan" type="button">આગળનો પાસ સ્કેન કરો</button>
+  </section>
+</main>
+<script src="/vendor/html5-qrcode.min.js"></script>
+<script src="/js/scan.js"></script>
+</body>
+</html>
