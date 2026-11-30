@@ -62,6 +62,26 @@ app.use(cors({origin:process.env.CORS_ORIGIN?process.env.CORS_ORIGIN.split(","):
 app.use(express.json({limit:"1mb"}));
 app.use(express.urlencoded({extended:true,limit:"1mb"}));
 app.use(express.static(path.join(__dirname,"../public")));
+app.get("/test-db", async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      "SELECT DATABASE() AS databaseName, NOW() AS serverTime"
+    );
+
+    res.json({
+      success: true,
+      database: rows[0].databaseName,
+      serverTime: rows[0].serverTime
+    });
+  } catch (error) {
+    console.error("Database connection error:", error.message);
+
+    res.status(500).json({
+      success: false,
+      message: "Database connection failed"
+    });
+  }
+});
 app.get("/health",(_req,res)=>res.json({ok:true}));
 app.post("/api/registrations",rateLimit({windowMs:60000,limit:15}),pass.register);
 app.post("/api/payments/create-order",rateLimit({windowMs:60000,limit:15}),pass.createOrder);
