@@ -64,21 +64,26 @@ app.use(express.urlencoded({extended:true,limit:"1mb"}));
 app.use(express.static(path.join(__dirname,"../public")));
 app.get("/test-db", async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      "SELECT DATABASE() AS databaseName, NOW() AS serverTime"
+    const response = await fetch(
+      `${process.env.SAMAJ_API_URL}/api/health.php`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${process.env.SAMAJ_API_TOKEN}`
+        }
+      }
     );
 
-    res.json({
-      success: true,
-      database: rows[0].databaseName,
-      serverTime: rows[0].serverTime
-    });
+    const result = await response.json();
+
+    res.status(response.status).json(result);
+
   } catch (error) {
-    console.error("Database connection error:", error.message);
+    console.error("PHP API connection error:", error.message);
 
     res.status(500).json({
       success: false,
-      message: "Database connection failed"
+      message: "Unable to communicate with PHP database API"
     });
   }
 });
