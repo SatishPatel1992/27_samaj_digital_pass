@@ -5,6 +5,7 @@ const helmet=require("helmet");
 const cors=require("cors");
 const rateLimit=require("express-rate-limit");
 const pass=require("./controllers/passport");
+const directory=require("./controllers/directory");
 const app=express();
 
 app.set('trust proxy', 1);
@@ -88,6 +89,7 @@ app.get("/test-db", async (req, res) => {
   }
 });
 app.get("/health",(_req,res)=>res.json({ok:true}));
+app.get("/api/directory",rateLimit({windowMs:60000,limit:30}),directory.list);
 app.post("/api/registrations",rateLimit({windowMs:60000,limit:15}),pass.register);
 app.post("/api/payments/create-order",rateLimit({windowMs:60000,limit:15}),pass.createOrder);
 app.post("/api/payments/verify",rateLimit({windowMs:60000,limit:15}),pass.verify);

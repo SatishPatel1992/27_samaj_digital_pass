@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ગામવાર સભ્ય ડિરેક્ટરી — શ્રી સત્તાવીસ ગામ કડવા પાટીદાર સમાજ વિકાસ કેળવણી મંડળ, અમદાવાદ.">
+<title>સભ્ય ડિરેક્ટરી | 27 Samaj Ahmedabad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/site.css">
+<link rel="stylesheet" href="./css/directory.css">
+</head>
+<body>
+<header class="header"><div class="wrap nav-wrap">
+<a class="brand" href="index.html"><img class="brand-logo" src="./images/27-samaj-logo.jpeg" alt="શ્રી સત્તાવીસ ગામ કડવા પાટીદાર સમાજ વિકાસ કેળવણી મંડળનો લોગો"><span class="brand-name"><strong>શ્રી સત્તાવીસ ગામ કડવા પાટીદાર સમાજ વિકાસ કેળવણી મંડળ</strong><small>અમદાવાદ</small></span></a>
+<button class="menu-toggle" id="menuToggle" aria-label="Open menu">☰</button>
+<nav id="mainNav">
+<a href="index.html#home">Home</a><a href="index.html#about">About</a><a href="index.html#activities">Activities</a><a href="index.html#events">Events</a><a href="index.html#committee">Committee</a><a href="index.html#karobari">Karobari</a><a href="directory.html" aria-current="page">Directory</a><a href="index.html#gallery">Gallery</a><a href="index.html#contact">Contact</a>
+</nav></div></header>
+<main class="dir-page">
+<section class="dir-intro"><div class="wrap">
+<div class="section-kicker">MEMBER DIRECTORY</div>
+<h1>ગામવાર <em>સભ્ય ડિરેક્ટરી</em></h1>
+<p>ગામ પસંદ કરો. તે ગામના પરિવારો છાપેલી ડિરેક્ટરીના ફોર્મેટમાં દેખાશે — ફોટો, સભ્યો, સંબંધ, જન્મ તારીખ, અભ્યાસ, વ્યવસાય અને રહેઠાણ.</p>
+</div></section>
+<div class="dir-toolbar"><div class="wrap toolbar-inner">
+<label>ગામ
+<select id="villageSelect" aria-label="ગામ પસંદ કરો">
+<option value="">ગામ પસંદ કરો</option>
+</select>
+</label>
+<label>પરિવાર શોધો
+<input id="familySearch" type="search" placeholder="સભ્યનું નામ" aria-label="પરિવાર શોધો" disabled>
+</label>
+<button class="btn btn-gold" id="printDirectory" type="button" disabled>આ ગામ છાપો</button>
+<span id="directoryCount">ગામ પસંદ કરો</span>
+</div></div>
+<div class="wrap">
+<p class="dir-status" id="directoryStatus" role="status">ડિરેક્ટરી તૈયાર થઈ રહી છે…</p>
+<p class="dir-scroll-hint" id="scrollHint" hidden>આડે સરકાવીને આખી ડિરેક્ટરી જુઓ.</p>
+<div class="sheet-scroll" id="sheetScroll" hidden>
+<div class="sheet" id="directorySheet"></div>
+</div>
+<p class="dir-note">પરિવારના મુખ્ય સભ્યનો ફોટો નોંધણી ફોર્મની ડ્રાઇવ લિંક પરથી દેખાડવામાં આવે છે. મોબાઇલ નંબર આ ડિરેક્ટરીમાં દર્શાવેલ નથી.</p>
+</div>
+</main>
+<footer class="footer"><div class="wrap footer-inner"><a class="brand brand-footer" href="index.html"><img class="brand-logo" src="./images/27-samaj-logo.jpeg" alt=""><span class="brand-name"><strong>શ્રી સત્તાવીસ ગામ કડવા પાટીદાર સમાજ વિકાસ કેળવણી મંડળ</strong><small>અમદાવાદ</small></span></a><p>સંસ્કાર · સેવા · એકતા</p><small>© <span id="year"></span> Shri Sattavis Gam Kadva Patidar Samaj Vikas Kelavani Mandal, Ahmedabad.</small></div></footer>
+<script src="./js/directory.js"></script>
+</body>
+</html>
